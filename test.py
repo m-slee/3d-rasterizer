@@ -107,10 +107,10 @@ def draw_wireframe_cube():
     renderer.render_wireframe([default_cube], [y_rotation, translation, scale])
     renderer.save("render.png")
 
-def draw_rasterized_cube():
+def draw_rasterized_cubes():
     camera = Camera(
-        Vector3(0,0,10),
-        Vector3(0,0,-1),
+        Vector3(1,1,8),
+        Vector3(0,0,1),
         Vector3(0,1,0)
     )
 
@@ -118,7 +118,7 @@ def draw_rasterized_cube():
     view_volume = ViewVolume(-1,1,-1,1,-1,-2)
 
     light_source = LightSource(
-        Vector4(-1,-5,-3,0),
+        Vector4(-10,350,-10,0),
         Color(1,1,1)
     )
 
@@ -132,7 +132,8 @@ def draw_rasterized_cube():
     zStart = -1
     zEnd = 1
 
-    default_cube = Cube([
+    # default unit cube
+    cube_0 = Cube([
         Vector4(xStart, yStart, zEnd, 1, color=Color(1,0,0)),
         Vector4(xEnd, yStart, zEnd, 1, color=Color(1,0,0)),
         Vector4(xStart, yStart, zStart, 1, color=Color(1,0,0)),
@@ -143,15 +144,84 @@ def draw_rasterized_cube():
         Vector4(xEnd, yEnd, zStart, 1, color=Color(1,0,0)),
     ])
 
-    rotation = YAxisRotation(math.pi / 3)
-    scale = Scale(8,12,3)
-    translation = Translation(Vector3(0,0,-3))
+    transformations_0 = [
+        Scale(4,4,4),
+        YAxisRotation(math.pi / 4),
+        Translation(Vector3(-3, 0, -10))
+    ]
+
+    cube_1 = cube_0.clone()
+    cube_1.set_color(Color(0,1,0))
+
+    transformations_1 = [
+        Scale(4,10,4),
+        YAxisRotation(math.pi / 4),
+        Translation(Vector3(3,0,-11))
+    ]
+
+    cube_2 = cube_0.clone()
+    cube_2.set_color(Color(0,0,1))
+
+    transformations_2 = [
+        YAxisRotation(math.pi / 12),
+        Scale(12,25,5),
+        Translation(Vector3(25,5,-28))
+    ]
 
     ##### will want to add ability to give each object in scene its own transformations/apply only to it
-    renderer.render([default_cube], [[rotation, translation, scale]])
+    renderer.render([cube_0, cube_1], [transformations_0, transformations_1])
+    renderer.save("render.png")
+
+def draw_single_cube():
+    camera = Camera(
+        Vector3(1,1,8),
+        Vector3(0,0,1),
+        Vector3(0,1,0)
+    )
+
+    # l,r,b,t,n,f
+    view_volume = ViewVolume(-1,1,-1,1,-1,-2)
+
+    light_source = LightSource(
+        Vector4(-18,350,-10,0),
+        Color(1,1,1)
+    )
+
+    renderer = PhongLightingRenderer(500, 500, view_volume, camera, light_source=light_source, bg="white")
+
+    # view volume faces -z so objects must be in -z?
+    xStart = -1
+    xEnd = 1
+    yStart = -1
+    yEnd = 1
+    zStart = -1
+    zEnd = 1
+
+    # default unit cube
+    cube_0 = Cube([
+        Vector4(xStart, yStart, zEnd, 1, color=Color(1,0,0)),
+        Vector4(xEnd, yStart, zEnd, 1, color=Color(1,0,0)),
+        Vector4(xStart, yStart, zStart, 1, color=Color(1,0,0)),
+        Vector4(xEnd, yStart, zStart, 1, color=Color(1,0,0)),
+        Vector4(xStart, yEnd, zEnd, 1, color=Color(1,0,0)),
+        Vector4(xEnd, yEnd, zEnd, 1, color=Color(1,0,0)),
+        Vector4(xStart, yEnd, zStart, 1, color=Color(1,0,0)),
+        Vector4(xEnd, yEnd, zStart, 1, color=Color(1,0,0)),
+    ])
+
+    transformations_0 = [
+        Scale(5,5,5),
+        YAxisRotation(math.pi / 3),
+        Translation(Vector3(0, 0, -10))
+    ]
+
+    cube_0.set_color(Color(0.7,0.7,0.7))
+
+    renderer.render([cube_0], [transformations_0])
     renderer.save("render.png")
 
 if __name__=="__main__":
     # draw_triangle()
-    draw_rasterized_cube()
+    # draw_rasterized_cubes()
+    draw_single_cube()
     # draw_wireframe_cube()

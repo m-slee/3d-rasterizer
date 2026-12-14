@@ -41,6 +41,11 @@ class Cube:
         self.vertices = vertices
         self.edges = self.create_edges()
 
+    def set_color(self, color):
+        self.vertices = [
+            Vector4(v.x, v.y, v.z, v.h, color=color) for v in self.vertices
+        ]
+
     def clone(self):
         # prototype, so can create a single unit cube, and create copies
         # than can be transformed independently (is essentially a cube_factory)
@@ -52,55 +57,19 @@ class Cube:
     def create_triangles(self):
         # similar to create_edges, create all triangles for each face of cube?
         # want to add normals here?
-        # normals = [
-        #     Vector4(0,0,1,1),
-        #     Vector4(0,0,1,1),
-        #     Vector4(0,1,0,1),
-        #     Vector4(0,1,0,1),
-        #     Vector4(0,-1,0,1),
-        #     Vector4(0,-1,0,1),
-        #     Vector4(0,0,-1,1),
-        #     Vector4(0,0,-1,1),
-        #     Vector4(-1,0,0,1),
-        #     Vector4(-1,0,0,1),
-        #     Vector4(1,0,0,1),
-        #     Vector4(1,0,0,1),
-        # ]
-
-        # triangle_vertices = [
-        #     # front face (normal +z)
-        #     [0,1,5],
-        #     [0,4,5],
-        #     # top face (normal +y)
-        #     [4,5,7],
-        #     [4,6,7],
-        #     # bottom face (normal -y)
-        #     [0,1,3],
-        #     [0,2,3],
-        #     # back face (normal -z)
-        #     [2,3,7],
-        #     [2,6,7],
-        #     # left face (normal -x)
-        #     [0,2,6],
-        #     [0,4,6],
-        #     # right face (normal +x)
-        #     [1,3,7],
-        #     [1,5,7],
-        # ]
-
         normals = [
             Vector4(0,0,1,1),
             Vector4(0,0,1,1),
             Vector4(0,1,0,1),
             Vector4(0,1,0,1),
-            Vector4(1,0,0,1),
-            Vector4(1,0,0,1),
             Vector4(0,-1,0,1),
             Vector4(0,-1,0,1),
             Vector4(0,0,-1,1),
             Vector4(0,0,-1,1),
             Vector4(-1,0,0,1),
             Vector4(-1,0,0,1),
+            Vector4(1,0,0,1),
+            Vector4(1,0,0,1),
         ]
 
         triangle_vertices = [
@@ -110,9 +79,6 @@ class Cube:
             # top face (normal +y)
             [4,5,7],
             [4,6,7],
-            # right face (normal +x)
-            [1,3,7],
-            [1,5,7],
             # bottom face (normal -y)
             [0,1,3],
             [0,2,3],
@@ -122,7 +88,46 @@ class Cube:
             # left face (normal -x)
             [0,2,6],
             [0,4,6],
+            # right face (normal +x)
+            [1,3,7],
+            [1,5,7],
         ]
+
+        # normals = [
+        #     Vector4(0,0,1,1),
+        #     Vector4(0,0,1,1),
+        #     Vector4(0,1,0,1),
+        #     Vector4(0,1,0,1),
+        #     Vector4(1,0,0,1),
+        #     Vector4(1,0,0,1),
+        #     Vector4(0,-1,0,1),
+        #     Vector4(0,-1,0,1),
+        #     Vector4(0,0,-1,1),
+        #     Vector4(0,0,-1,1),
+        #     Vector4(-1,0,0,1),
+        #     Vector4(-1,0,0,1),
+        # ]
+
+        # triangle_vertices = [
+        #     # front face (normal +z)
+        #     [0,1,5],
+        #     [0,4,5],
+        #     # top face (normal +y)
+        #     [4,5,7],
+        #     [4,6,7],
+        #     # right face (normal +x)
+        #     [1,3,7],
+        #     [1,5,7],
+        #     # bottom face (normal -y)
+        #     [0,1,3],
+        #     [0,2,3],
+        #     # back face (normal -z)
+        #     [2,3,7],
+        #     [2,6,7],
+        #     # left face (normal -x)
+        #     [0,2,6],
+        #     [0,4,6],
+        # ]
 
         triangles = []
 
@@ -248,10 +253,10 @@ class LightSource:
         return diffuse_value * self.color
 
 class Rasterizer:
-    def __init__(self, width, height):
+    def __init__(self, width, height, bg="black"):
         self.width = width
         self.height = height
-        self.raster = Raster(width, height)
+        self.raster = Raster(width, height, bg=bg)
         # can add a wireframe mode to render objects with lines?
 
     def rasterize(self):
@@ -422,13 +427,13 @@ class ZBuffer:
 
 class Renderer:
     # maybe need this, since rasterizer will be part of the graphics pipeline?
-    def __init__(self, width, height, view_volume=None, camera=None):
+    def __init__(self, width, height, view_volume=None, camera=None, bg="black"):
         # should probably own the image raster as well?
         # self.rasterizer = rasterizer
         # create viewing transformation matrices here?
         self.width = width
         self.height = height
-        self.rasterizer = Rasterizer(width, height)
+        self.rasterizer = Rasterizer(width, height, bg=bg)
         self.view_volume = view_volume
         self.viewport_matrix = self.create_viewport_matrix(width, height)
         self.perspective_matrix = self.create_perspective_matrix(view_volume)
@@ -546,8 +551,8 @@ class Renderer:
                 self.rasterizer.draw_triangle(triangle_vertex2d)
 
 class PhongLightingRenderer(Renderer):
-    def __init__(self, width, height, view_volume=None, camera=None, light_source=None):
-        super().__init__(width, height, view_volume, camera)
+    def __init__(self, width, height, view_volume=None, camera=None, light_source=None, bg="black"):
+        super().__init__(width, height, view_volume, camera, bg)
         self.light_source = light_source
 
     def render(self, scene, scene_transforms):
