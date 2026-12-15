@@ -1,67 +1,42 @@
 from main import *
 
-# img = Raster(200, 200)
-# img.set_pixel(100, 100, (0,0,255))
-# img.save("render.png")
-# rasterizer = Rasterizer(200, 200)
 
-# test 1
-# rasterizer.draw_line((0, 0), (100, 50))
-# rasterizer.draw_line((100, 50), (0, 0))
+def draw_line():
+    # tests line drawing by drawing lines with slopes covering all cases
+    rasterizer = Rasterizer(100, 100, enable_depth_test=False)
 
-# test 2
-# rasterizer.draw_line((0, 50), (100, 0))
-# rasterizer.draw_line((100, 0), (0, 50))
+    # test 1
+    rasterizer.draw_line((0, 0), (100, 50))
+    rasterizer.draw_line((100, 50), (0, 0))
 
-# test 3
-# rasterizer.draw_line((0, 50), (100, 50))
-# rasterizer.draw_line((100, 50), (0, 50))
+    # test 2
+    rasterizer.draw_line((0, 50), (100, 0))
+    rasterizer.draw_line((100, 0), (0, 50))
 
-# test 4
-# rasterizer.draw_line((0, 0), (50, 100))
-# rasterizer.draw_line((50, 100), (0, 0))
+    # test 3
+    rasterizer.draw_line((0, 50), (100, 50))
+    rasterizer.draw_line((100, 50), (0, 50))
 
-# test 5
-# rasterizer.draw_line((0, 100), (50, 0))
-# rasterizer.draw_line((50, 0), (0, 100))
+    # test 4
+    rasterizer.draw_line((0, 0), (50, 100))
+    rasterizer.draw_line((50, 100), (0, 0))
 
-# test 6
-# rasterizer.draw_line((50, 0), (50, 100))
-# rasterizer.draw_line((50, 100), (50, 0))
+    # test 5
+    rasterizer.draw_line((0, 100), (50, 0))
+    rasterizer.draw_line((50, 0), (0, 100))
 
-# triangle_vertices = [
-#     Vertex2D(10, 10, [Color(255,0,0)]),
-#     Vertex2D(10, 190, [Color(0,255,0)]),
-#     Vertex2D(190, 10, [Color(0,0,255)])
-# ]
+    # test 6
+    rasterizer.draw_line((50, 0), (50, 100))
+    rasterizer.draw_line((50, 100), (50, 0))
 
-# rasterizer.draw_triangle(triangle_vertices)
-
-# camera = Camera(
-#     Vector3(0,0,-10),
-#     Vector3(0,0,-1),
-#     Vector3(0,1,0)
-# )
-
-# view_volume = ViewVolume(-10, 10, -10, 10, 10, 0, -10)
-
-# # draw another tri
-# triangle_vertices = [
-#     Vertex2D(10, 190, [Color(255,0,0)]),
-#     Vertex2D(190, 190, [Color(0,255,0)]),
-#     Vertex2D(190, 10, [Color(0,0,255)])
-# ]
-
-# rasterizer.draw_triangle(triangle_vertices)
-
-# rasterizer.save("render.png")
+    rasterizer.save("render.png")
 
 def draw_triangle():
-    rasterizer = Rasterizer(200, 200)
+    rasterizer = Rasterizer(200, 200, enable_depth_test=False)
     triangle_vertices = [
-        Vertex2D(10, 10, color=Color(255,0,0)),
-        Vertex2D(10, 190, color=Color(0,255,0)),
-        Vertex2D(190, 10, color=Color(0,0,255))
+        Vertex2D(10, 10, color=Color(1,0,0)),
+        Vertex2D(10, 190, color=Color(0,1,0)),
+        Vertex2D(190, 10, color=Color(0,0,1))
     ]
 
     rasterizer.draw_triangle(triangle_vertices)
@@ -78,9 +53,8 @@ def draw_wireframe_cube():
     # l,r,b,t,n,f
     view_volume = ViewVolume(-1,1,-1,1,-1,-2)
 
-    renderer = Renderer(800, 800, view_volume, camera)
+    renderer = Renderer(800, 800, view_volume, camera, enable_depth_test=False)
 
-    # view volume faces -z so objects must be in -z?
     xStart = -1
     xEnd = 1
     yStart = -1
@@ -100,7 +74,6 @@ def draw_wireframe_cube():
     ])
 
     scale = Scale(5,6,1)
-    z_rotation = ZAxisRotation(math.pi / 2)
     y_rotation = YAxisRotation(math.pi / 3)
     translation = Translation(Vector3(1,0,-5))
 
@@ -124,7 +97,6 @@ def draw_rasterized_cubes():
 
     renderer = PhongLightingRenderer(500, 500, view_volume, camera, light_source=light_source)
 
-    # view volume faces -z so objects must be in -z?
     xStart = -1
     xEnd = 1
     yStart = -1
@@ -168,7 +140,6 @@ def draw_rasterized_cubes():
         Translation(Vector3(25,5,-28))
     ]
 
-    ##### will want to add ability to give each object in scene its own transformations/apply only to it
     renderer.render([cube_0, cube_1], [transformations_0, transformations_1])
     renderer.save("render.png")
 
@@ -183,13 +154,12 @@ def draw_single_cube():
     view_volume = ViewVolume(-1,1,-1,1,-1,-2)
 
     light_source = LightSource(
-        Vector4(-18,350,-10,0),
+        Vector4(-18,350,-5,0),
         Color(1,1,1)
     )
 
-    renderer = PhongLightingRenderer(500, 500, view_volume, camera, light_source=light_source, bg="white")
+    renderer = PhongLightingRenderer(500, 500, view_volume, camera, light_source=light_source, bg="black")
 
-    # view volume faces -z so objects must be in -z?
     xStart = -1
     xEnd = 1
     yStart = -1
@@ -220,8 +190,41 @@ def draw_single_cube():
     renderer.render([cube_0], [transformations_0])
     renderer.save("render.png")
 
+def draw_loaded_model():
+
+    camera = Camera(
+        Vector3(0,0,2),
+        Vector3(0,0,1),
+        Vector3(0,1,0)
+    )
+
+    # l,r,b,t,n,f
+    view_volume = ViewVolume(-1,1,-1,1,-1,-2)
+
+    light_source = LightSource(
+        Vector4(0,150,-90,0),
+        Color(1,1,1)
+    )
+
+    renderer = PhongLightingRenderer(1000, 1000, view_volume, camera, light_source=light_source, bg="black")
+
+    utah_teapot = LoadedModel("models/utah_teapot.obj")
+
+    transformations_0 = [
+        Scale(1,1,1),
+        ZAxisRotation(math.pi / 12),
+        XAxisRotation(math.pi / 4),
+        Translation(Vector3(0, -1, -4))
+    ]
+
+    renderer.render([utah_teapot], [transformations_0])
+    renderer.save("render.png")
+
+
 if __name__=="__main__":
+    # draw_line()
     # draw_triangle()
     # draw_rasterized_cubes()
-    draw_single_cube()
+    # draw_single_cube()
     # draw_wireframe_cube()
+    draw_loaded_model()

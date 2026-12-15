@@ -5,11 +5,10 @@ class Matrix:
     def __init__(self, entries):
         self.entries = entries
         self.num_rows = len(entries)
-        # assert not empty?
         self.num_cols = len(entries[0])
 
     def mul_vec4(self, vec4):
-        # assumes matrix is 4x4 (which is how all will be used)
+        # assumes matrix is 4x4 (which is the only size used)
         dot_products = list(map(lambda row: row[0] * vec4.x + row[1] * vec4.y + row[2] * vec4.z + row[3] * vec4.h, self.entries))
 
         return Vector4(
@@ -158,7 +157,7 @@ class Vector3:
         return f"[{self.x}, {self.y}, {self.z}]"
 
 class Vector4(Vector3):
-    # will primarily use a 3d vector with homogeneous coordinate h
+    # is primarily used a 3d vector with homogeneous coordinate h
     # so some operations will treat as a vec3 and simply preserve the h
     def __init__(self, x, y, z, h, color=None, normal=None):
         self.x = x
@@ -181,7 +180,6 @@ class Vector4(Vector3):
         return f"[{self.x}, {self.y}, {self.z}, {self.h}]"
 
 def matrix_tests():
-    # some basic tests
     A = Matrix([
         [1,2],
         [3,4],
@@ -220,5 +218,5 @@ def vector_tests():
     print(a_normalized.magnitude())
 
 if __name__=="__main__":
-    # vector_tests()
+    vector_tests()
     matrix_tests()

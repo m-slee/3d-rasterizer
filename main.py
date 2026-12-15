@@ -1,12 +1,12 @@
+import trimesh
+import numpy as np
 from abc import ABC, abstractmethod
 from PIL import Image
 from line import *
-# from matrix import Matrix, Vector3, Vector4, Scale, ZAxisRotation, YAxisRotation, Translation
 from matrix import *
 import copy
 import math
 
-### will later maybe separate the classes out into own files if needed?
 
 class Raster:
     """ wrapper for PIL's Image """
@@ -32,31 +32,58 @@ class Raster:
     def save(self, output_name):
         self.image.save(output_name)
 
-
-class Scene:
-    pass
-
-class Cube: 
-    def __init__(self, vertices):
-        self.vertices = vertices
-        self.edges = self.create_edges()
+class SceneObject(ABC):
+    @abstractmethod
+    def create_triangles(self):
+        pass
 
     def set_color(self, color):
         self.vertices = [
             Vector4(v.x, v.y, v.z, v.h, color=color) for v in self.vertices
         ]
 
+class LoadedModel(SceneObject):
+    def __init__(self, path):
+        self.path = path
+        self.mesh = trimesh.load(path, force="mesh", process=True)
+        self.vertices = self.create_vertices(self.mesh.vertices)
+
+    def create_vertices(self, vertices):
+        return [Vector4(v[0], v[1], v[2], 1, color=Color(0.7,0.7,0.7)) for v in vertices]
+
+    def create_triangles(self):
+        normals = [Vector4(n[0], n[1], n[2], 1) for n in self.mesh.face_normals]
+        print(f"num normals: {len(normals)}")
+
+        triangle_vertices = self.mesh.faces 
+        print(f"num tri_vert: {len(triangle_vertices)}")
+
+        triangles = []
+
+        for i, vertices in enumerate(triangle_vertices):
+            normal = normals[i]
+            for vertex in vertices:
+                self.vertices[vertex].normal = normal
+
+            triangles.append(
+                [self.vertices[vertices[0]], self.vertices[vertices[1]], self.vertices[vertices[2]]] 
+            )
+
+        return triangles
+
+
+class Cube(SceneObject): 
+    def __init__(self, vertices):
+        self.vertices = vertices
+        self.edges = self.create_edges()
+
     def clone(self):
-        # prototype, so can create a single unit cube, and create copies
-        # than can be transformed independently (is essentially a cube_factory)
         return Cube(copy.deepcopy(self.vertices))
 
     def get_lines(self):
         return [(self.vertices[edge[0]], self.vertices[edge[1]]) for edge in self.edges]
 
     def create_triangles(self):
-        # similar to create_edges, create all triangles for each face of cube?
-        # want to add normals here?
         normals = [
             Vector4(0,0,1,1),
             Vector4(0,0,1,1),
@@ -93,42 +120,6 @@ class Cube:
             [1,5,7],
         ]
 
-        # normals = [
-        #     Vector4(0,0,1,1),
-        #     Vector4(0,0,1,1),
-        #     Vector4(0,1,0,1),
-        #     Vector4(0,1,0,1),
-        #     Vector4(1,0,0,1),
-        #     Vector4(1,0,0,1),
-        #     Vector4(0,-1,0,1),
-        #     Vector4(0,-1,0,1),
-        #     Vector4(0,0,-1,1),
-        #     Vector4(0,0,-1,1),
-        #     Vector4(-1,0,0,1),
-        #     Vector4(-1,0,0,1),
-        # ]
-
-        # triangle_vertices = [
-        #     # front face (normal +z)
-        #     [0,1,5],
-        #     [0,4,5],
-        #     # top face (normal +y)
-        #     [4,5,7],
-        #     [4,6,7],
-        #     # right face (normal +x)
-        #     [1,3,7],
-        #     [1,5,7],
-        #     # bottom face (normal -y)
-        #     [0,1,3],
-        #     [0,2,3],
-        #     # back face (normal -z)
-        #     [2,3,7],
-        #     [2,6,7],
-        #     # left face (normal -x)
-        #     [0,2,6],
-        #     [0,4,6],
-        # ]
-
         triangles = []
 
         for i, vertices in enumerate(triangle_vertices):
@@ -141,10 +132,6 @@ class Cube:
             )
 
         return triangles
-        # return [
-        #     [self.vertices[vertex[0]], self.vertices[vertex[1]], self.vertices[vertex[2]]] 
-        #     for vertex in triangle_vertices
-        # ]
 
     def create_edges(self):
         # vertice pairs corresponding to sides of cube
@@ -200,7 +187,7 @@ class Color:
 
 class Vertex2D:
     """ this represents a fragment (potential pixel) and
-        may require a vertice's color and normal
+        can include a vertice's color and normal
     """
     def __init__(self, x, y, color=None, normal=None):
         self.x = x
@@ -209,7 +196,7 @@ class Vertex2D:
         self.normal = normal
 
 class Camera:
-    # owns the camera matrix
+    # creates and owns the camera matrix
     def __init__(self, position, gaze_dir, up_dir):
         self.position = position
         self.gaze_dir = gaze_dir
@@ -217,7 +204,7 @@ class Camera:
         self.matrix = self.create_camera_matrix()
 
     def create_camera_matrix(self):
-        # uses position ,and dirs (in standard basis) (see eq. 7.4 Shirley)
+        # (see eq. 7.4 Shirley)
 
         # create basis for camera frame
         w = self.gaze_dir.normalize().scale(-1)
@@ -253,24 +240,13 @@ class LightSource:
         return diffuse_value * self.color
 
 class Rasterizer:
-    def __init__(self, width, height, bg="black"):
+    def __init__(self, width, height, bg="black", enable_depth_test=True):
         self.width = width
         self.height = height
-        self.raster = Raster(width, height, bg=bg)
-        # can add a wireframe mode to render objects with lines?
-
-    def rasterize(self):
-        pass
-
-    def clip(self):
-        # need to implement this at some point, for now just keep all objects inside viewing volume?
-        pass
+        self.raster = Raster(width, height, bg=bg, enable_depth_test=enable_depth_test)
 
     def draw_triangle(self, vertices, depth=-math.inf):
-        # may need a few div by 0 checks/etc.
-
-        # vertices is 3 Vertex2D each with an attributes array 
-        # (will have color information as first entry)
+        # vertices is 3 Vertex2D 
         x_min = min([vertex.x for vertex in vertices])
         x_max = max([vertex.x for vertex in vertices])
         y_min = min([vertex.y for vertex in vertices])
@@ -313,7 +289,7 @@ class Rasterizer:
                     gamma = f_01 / f_01_gamma 
 
                 if alpha >= 0 and beta >= 0 and gamma >= 0:
-                    # this indicates the point is in the triangle (is a convex comb. so sums to 1)
+                    # this indicates the point is in the triangle 
                     # and checks for which side of shared edge test point is on (for choosing which pixel to render)
                     # basically checks if it is on the interior of the triangle or on the same side of the shared line
                     # as the test point
@@ -324,7 +300,6 @@ class Rasterizer:
                     ):
                         color = alpha*c0 + beta*c1 + gamma*c2
                         self.raster.set_pixel(x, y, (int(color.r*255), int(color.g*255), int(color.b*255)), depth=depth)
-                        # self.raster.set_pixel(x, y, (255,0,0))
 
     def draw_line(self, start, end):
         # start and end are points of form (x0, y0), (y0, y1)
@@ -352,7 +327,7 @@ class Rasterizer:
 
     def create_line_strategy(self, dy, dx):
         # factory method to create LineStrategy
-        # maybe create a dict of each in constructor to avoid
+        # could create a dict of each in constructor to avoid
         # object construction each time, for now I don't care.
         if dx == 0:
             return VerticalLine()
@@ -378,11 +353,6 @@ class Rasterizer:
 
     def save(self, output_name):
         self.raster.save(output_name)
-
-class Clipper:
-    # here is a potential resource for implementing clipping?
-    # https://cs418.cs.illinois.edu/website/text/clipping.html
-    pass
 
 class ViewVolume:
     """ defines the bounding planes for the view volume,
@@ -426,21 +396,16 @@ class ZBuffer:
 
 
 class Renderer:
-    # maybe need this, since rasterizer will be part of the graphics pipeline?
-    def __init__(self, width, height, view_volume=None, camera=None, bg="black"):
-        # should probably own the image raster as well?
-        # self.rasterizer = rasterizer
-        # create viewing transformation matrices here?
+    def __init__(self, width, height, view_volume=None, camera=None, bg="black", enable_depth_test=True):
         self.width = width
         self.height = height
-        self.rasterizer = Rasterizer(width, height, bg=bg)
+        self.rasterizer = Rasterizer(width, height, bg=bg, enable_depth_test=enable_depth_test)
         self.view_volume = view_volume
         self.viewport_matrix = self.create_viewport_matrix(width, height)
         self.perspective_matrix = self.create_perspective_matrix(view_volume)
         self.camera = camera
 
     def save(self, output_name):
-        # change later if renderer needs to own the raster?
         self.rasterizer.save(output_name)
 
     def create_viewport_matrix(self, width, height):
@@ -454,8 +419,6 @@ class Renderer:
 
     def create_perspective_matrix(self, view_volume):
         """ maps from persepctive view volume to canonical view volume, from eq. 7.3 Shirley"""
-
-        # maps from camera coords to persepective to canonical view volume
 
         orthographic_matrix = Matrix([
             [2/(view_volume.right - view_volume.left), 0, 0, -1*(view_volume.right + view_volume.left) / (view_volume.right - view_volume.left)],
@@ -474,18 +437,16 @@ class Renderer:
         return orthographic_matrix*perspective_matrix
 
     def render_wireframe(self, scene, scene_transforms):
+        # note this only works for cubes, since that is the only class that implements get_lines
+
         transformation = self.viewport_matrix * self.perspective_matrix * self.camera.matrix
 
-        for cube in scene:
+        for scene_object in scene:
             # scene is a list of cubes for now?
-            lines = cube.get_lines()
+            lines = scene_object.get_lines()
 
             for line in lines:
 
-            # need to implement a matrix vector multiply,
-            # and need to decide how to represent points (as vec4 with homogeneous coordinates?)
-            # (harcoding list of line endpoints as vec4s for now)
-                # first apply the transformation (should be a list for each object in scene)
                 start = line[0]
                 end = line[1]
 
@@ -495,10 +456,7 @@ class Renderer:
 
                 start = transformation.mul_vec4(start)
                 end = transformation.mul_vec4(end)
-                # operations up to here would be considered the vertex processing stage
-                # may want to get color information here
                 
-                # then the rasterization phase
                 self.rasterizer.draw_line(
                     (int(start.x / start.h), int(start.y / start.h)),
                     (int(end.x / end.h), int(end.y / end.h))
@@ -506,24 +464,14 @@ class Renderer:
 
 
     def render(self, scene, scene_transforms):
-        # will implement graphics pipeline here
-        # scene will be a list of vertices (each object in scene)
-        # will use projection matrix to get 2D coords (image space)
-        # of each, then pass to rasterizer, then to the remaining stages
-        # the parts of the projection could be own classes (like Camera)
-        # as well as the remaining parts of the pipeline?
         transformation = self.viewport_matrix * self.perspective_matrix * self.camera.matrix
 
-        for cube in scene:
+        for scene_object in scene:
             # scene is a list of cubes for now?
-            triangles = cube.create_triangles()
+            triangles = scene_object.create_triangles()
 
             for triangle in triangles:
 
-            # need to implement a matrix vector multiply,
-            # and need to decide how to represent points (as vec4 with homogeneous coordinates?)
-            # (harcoding list of line endpoints as vec4s for now)
-                # first apply the transformation (should be a list for each object in scene)
                 v0 = triangle[0]
                 v1 = triangle[1]
                 v2 = triangle[2]
@@ -536,37 +484,31 @@ class Renderer:
                 v0 = transformation.mul_vec4(v0)
                 v1 = transformation.mul_vec4(v1)
                 v2 = transformation.mul_vec4(v2)
-                # operations up to here would be considered the vertex processing stage
-                # may want to get color information here
 
-                # change/update color info later?
                 triangle_vertex2d = [
                     Vertex2D(int(v0.x / v0.h), int(v0.y / v0.h), color=Color(0,0,1)),
                     Vertex2D(int(v1.x / v1.h), int(v1.y / v1.h), color=Color(0,0,1)),
                     Vertex2D(int(v2.x / v2.h), int(v2.y / v2.h), color=Color(0,0,1)),
                 ]
                 
-                # (need a light source, obtaining normals from cube/etc.)
-                # then the rasterization phase
                 self.rasterizer.draw_triangle(triangle_vertex2d)
 
 class PhongLightingRenderer(Renderer):
-    def __init__(self, width, height, view_volume=None, camera=None, light_source=None, bg="black"):
-        super().__init__(width, height, view_volume, camera, bg)
+    def __init__(self, width, height, view_volume=None, camera=None, light_source=None, bg="black", enable_depth_test=True):
+        super().__init__(width, height, view_volume, camera, bg, enable_depth_test)
         self.light_source = light_source
 
     def render(self, scene, scene_transforms):
         transformation = self.viewport_matrix * self.perspective_matrix * self.camera.matrix
 
-        for i, cube in enumerate(scene):
-            triangles = cube.create_triangles()
+        for i, scene_object in enumerate(scene):
+            triangles = scene_object.create_triangles()
 
             for triangle in triangles:
 
                 vertices = [vertex for vertex in triangle]
                 v_world_space = [vertex for vertex in triangle]
                 normals = [vertex.normal for vertex in triangle]
-                # these are the correct world coordinates of objects?
                 
                 # obtain world space coords of vertices and normals
                 for transform in scene_transforms[i]:
@@ -579,7 +521,7 @@ class PhongLightingRenderer(Renderer):
                 v2 = transformation.mul_vec4(v_world_space[2])
 
 
-                # lighting comps (lighting is done in world space)?
+                # lighting computations (lighting is done in world space)
                 ambient_strength = self.light_source.get_ambient_color()
                 ambient_colors = [ambient_strength.mul_componentwise(vertex.color) for vertex in triangle]
 
@@ -602,21 +544,11 @@ class PhongLightingRenderer(Renderer):
                     Vertex2D(int(v2.x / v2.h), int(v2.y / v2.h), color=colors[2]),
                 ]
 
-                # dot_prods = [
-                #     normal.dot(light_dir)
-                #     for normal, light_dir in zip(normals, light_dirs)
-                # ]
-
-                # contains_negative = any(dot > 0 for dot in dot_prods)
-
-                # if contains_negative: 
                 self.rasterizer.draw_triangle(triangle_vertex2d, depth=min([v.z for v in v_world_space]))
 
 
-
-
 def main():
-    # rasterizer = Rasterizer(200, 200)
+    # example creating and rendering a scene with a single cube
 
     camera = Camera(
         Vector3(0,0,10),
@@ -627,14 +559,8 @@ def main():
     # l,r,b,t,n,f
     view_volume = ViewVolume(-1,1,-1,1,-1,-2)
 
-    renderer = Renderer(800, 800, view_volume, camera)
-
-    # for wireframe is a list of line endpoints to render
-    # scene = [
-    #     [Vector4(-1, -1, 1, 1), Vector4(1, -1, 1, 1)]
-    # ]
+    renderer = Renderer(800, 800, view_volume, camera, enable_depth_test=False)
     
-    # view volume faces -z so objects must be in -z?
     xStart = -1
     xEnd = 1
     yStart = -1
@@ -653,23 +579,11 @@ def main():
         Vector4(xEnd, yEnd, zStart, 1),
     ])
 
-    scale = Scale(5,6,1)
-    z_rotation = ZAxisRotation(math.pi / 4)
+    scale = Scale(5,8,1)
     y_rotation = YAxisRotation(math.pi / 8)
-    translation = Translation(Vector3(1,0,-5))
+    translation = Translation(Vector3(0,0,-5))
 
-    tall_cube = Cube([
-        Vector4(xStart + 20, yStart - 20, zEnd, 1),
-        Vector4(xEnd + 10, yStart - 20, zEnd, 1),
-        Vector4(xStart + 20, yStart - 20, zStart, 1),
-        Vector4(xEnd + 10, yStart - 20, zStart, 1),
-        Vector4(xStart + 20, yEnd, zEnd, 1),
-        Vector4(xEnd + 10, yEnd, zEnd, 1),
-        Vector4(xStart + 20, yEnd, zStart, 1),
-        Vector4(xEnd + 10, yEnd, zStart, 1),
-    ])
-
-    renderer.render_wireframe([default_cube, tall_cube], [y_rotation, translation, scale])
+    renderer.render_wireframe([default_cube], [y_rotation, translation, scale])
     renderer.save("render.png")
 
 if __name__ == "__main__":
