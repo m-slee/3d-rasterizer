@@ -1,11 +1,14 @@
-import trimesh
-import numpy as np
 from abc import ABC, abstractmethod
 from PIL import Image
 from line import *
 from matrix import *
 import copy
 import math
+
+# these are unnecessary dependencies
+# and were only used for testing 
+import trimesh
+import numpy as np
 
 
 class Raster:
@@ -42,10 +45,94 @@ class SceneObject(ABC):
             Vector4(v.x, v.y, v.z, v.h, color=color) for v in self.vertices
         ]
 
+class ModelReader(ABC):
+    @abstractmethod
+    def load_mesh(self, path):
+        pass
+
+class TrimeshModelReader(ModelReader):
+    """ 
+        wrapper for trimesh load function,
+        was used until custom .obj reading is implemented
+    """
+    def load_mesh(self, path):
+        return trimesh.load(path, force="mesh", process=True)
+
+class Mesh:
+    def __init__(self, vertices, faces, face_normals):
+        self.vertices = vertices
+        self.faces = faces
+        self.face_normals = face_normals
+
+class OBJReader(ModelReader):
+    """
+        reads vertices, faces, and face normals froman obj file.
+    
+    """
+    def load_mesh(self, path):
+        # returns mesh ojbect with:
+        # vertices[] [x,y,z] 
+        # face_normals[] [x,y,z]
+        # faces[] [0,1,2]
+        vertices = []
+        faces = []
+
+        with open(path, "r") as obj:
+            for line in obj:
+                tokens = line.strip().split(" ")
+
+                if tokens[0] == "v":
+                    vertices.append(self.parse_vertex(tokens))
+                elif tokens[0] == "f":
+                    faces.append(self.parse_face(tokens))
+
+            # compute face_normals from vertices (cross product)
+            # vertices are stored counter clockwise
+            face_normals = self.compute_face_normals(vertices, faces)
+
+        return Mesh(vertices, faces, face_normals)
+
+    def compute_face_normals(self, vertices, faces):
+        face_normals = []
+
+        for face in faces:
+            face_vertices = [vertices[i] for i in face]
+            # convert to Vector3 class so can do operations on them
+            face_vectors = [Vector3(vertex[0], vertex[1], vertex[2]) for vertex in face_vertices]
+
+            # compute cross product using counterclockwise order
+            v10 = face_vectors[1] - face_vectors[0]
+            v20 = face_vectors[2] - face_vectors[0]
+            normal = v10.cross(v20).normalize()
+            face_normals.append([normal.x, normal.y, normal.z])
+
+        return face_normals
+
+
+    def parse_vertex(self, tokens):
+        return [
+            float(tokens[1]), 
+            float(tokens[2]), 
+            float(tokens[3])
+        ]
+
+    def parse_face(self, tokens):
+        face = []
+        for token in tokens[1:]:
+            face_indices = token.split("/")
+            face.append(int(face_indices[0])-1)
+
+        return face
+
+
 class LoadedModel(SceneObject):
-    def __init__(self, path):
+    def __init__(self, path, model_reader=TrimeshModelReader()):
         self.path = path
-        self.mesh = trimesh.load(path, force="mesh", process=True)
+
+        # used during test
+        # self.mesh = trimesh.load(path, force="mesh", process=True)
+
+        self.mesh = model_reader.load_mesh(path)
         self.vertices = self.create_vertices(self.mesh.vertices)
 
     def create_vertices(self, vertices):
@@ -53,6 +140,7 @@ class LoadedModel(SceneObject):
 
     def create_triangles(self):
         normals = [Vector4(n[0], n[1], n[2], 1) for n in self.mesh.face_normals]
+        print(f"num vertices: {len(self.vertices)}")
         print(f"num normals: {len(normals)}")
 
         triangle_vertices = self.mesh.faces 

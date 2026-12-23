@@ -190,6 +190,13 @@ def draw_single_cube():
     renderer.render([cube_0], [transformations_0])
     renderer.save("render.png")
 
+def test_obj_loader():
+    obj_reader = OBJReader()
+    mesh = obj_reader.load_mesh("models/utah_teapot.obj")
+    print(len(mesh["vertices"]))
+    print(len(mesh["faces"]))
+    print(mesh["faces"][0])
+
 def draw_loaded_model():
 
     camera = Camera(
@@ -208,7 +215,10 @@ def draw_loaded_model():
 
     renderer = PhongLightingRenderer(1000, 1000, view_volume, camera, light_source=light_source, bg="black")
 
-    utah_teapot = LoadedModel("models/utah_teapot.obj")
+    # utah_teapot = LoadedModel("models/utah_teapot.obj")
+
+    # testing with custom obj reader
+    utah_teapot = LoadedModel("models/utah_teapot.obj", model_reader=OBJReader())
 
     transformations_0 = [
         Scale(1,1,1),
@@ -228,3 +238,4 @@ if __name__=="__main__":
     # draw_single_cube()
     # draw_wireframe_cube()
     draw_loaded_model()
+    # test_obj_loader()
